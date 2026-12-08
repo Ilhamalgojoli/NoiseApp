@@ -1,0 +1,641 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClearNoise — Offline AI Audio Noise Reduction</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#2563EB',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#1E3A8A',
+        'on-primary-container': '#DBEAFE',
+        'accent': '#4D8EFF',
+        'on-accent': '#0B0E15',
+        'secondary': '#B1C6F9',
+        'on-secondary': '#182F59',
+        'secondary-container': '#304671',
+        'on-secondary-container': '#D8E2FF',
+        'success': '#22C55E',
+        'on-success': '#052E16',
+        'warning': '#F59E0B',
+        'on-warning': '#451A03',
+        'error': '#EF4444',
+        'on-error': '#1C1C1C',
+        'error-container': '#7F1D1D',
+        'on-error-container': '#FEE2E2',
+        'background': '#0B0E15',
+        'on-background': '#E1E2EC',
+        'surface': '#10131A',
+        'on-surface': '#E1E2EC',
+        'surface-container-lowest': '#0B0E15',
+        'surface-container-low': '#151821',
+        'surface-container': '#191C26',
+        'surface-container-high': '#222633',
+        'surface-container-highest': '#2C3140',
+        'on-surface-variant': '#94A3B8',
+        'outline': '#64748B',
+        'outline-variant': '#2B303C',
+        'waveform-original': '#475569',
+        'waveform-enhanced': '#4D8EFF',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        'section': '32px',
+      },
+      fontFamily: {
+        'display': ['"Schibsted Grotesk"', 'sans-serif'],
+        'headline': ['"Schibsted Grotesk"', 'sans-serif'],
+        'title': ['"Commissioner"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'panel-transition': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-transition': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-transition': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&amp;family=Schibsted+Grotesk:wght@600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #E1E2EC;
+      border: 2px solid #4D8EFF;
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #E1E2EC;
+      border: 2px solid #4D8EFF;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary">
+  <div class="min-h-[1024px] flex flex-col bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- 1. Header (No Sidebar) -->
+    <header class="px-xl py-md border-b border-outline-variant bg-surface-container-lowest flex items-center justify-between gap-lg">
+      <!-- Application Logo & Name -->
+      <div class="flex items-center gap-md">
+        <div class="w-9 h-9 rounded bg-primary-container border border-accent flex items-center justify-center shrink-0">
+          <i data-lucide="audio-waveform" class="w-5 h-5 text-on-primary-container"></i>
+        </div>
+        <div class="flex items-center gap-md">
+          <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface leading-none">ClearNoise</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant px-sm py-xs rounded-sm bg-surface-container border border-outline-variant">Offline · Local ONNX</span>
+        </div>
+      </div>
+
+      <!-- Status Indicator & Settings -->
+      <div class="flex items-center gap-md shrink-0">
+        <div class="flex items-center gap-sm px-md py-xs rounded bg-surface-container border border-outline-variant">
+          <span class="w-2 h-2 rounded-full bg-success shrink-0" aria-hidden="true"></span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">AI Engine Ready</span>
+        </div>
+
+        <button id="settings-btn" data-component-id="button-icon-ghost" data-component-type="button" data-component-variant="icon" type="button" aria-label="Application settings" class="inline-flex items-center justify-center w-9 h-9 rounded bg-surface-container text-on-surface-variant border border-outline-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Single-Screen Workflow -->
+    <main class="flex-1 p-xl grid grid-cols-12 gap-lg items-start">
+
+      <!-- Left Column: Import + Waveform Preview / Result Comparison (8 cols) -->
+      <div class="col-span-8 flex flex-col gap-lg">
+
+        <!-- 2. Audio Import Area -->
+        <section aria-label="Audio Import Area" class="bg-surface-container-low border border-outline-variant rounded-md p-md flex flex-col gap-md">
+          <input id="local-file-input" type="file" accept=".wav,.mp3,.flac,audio/*" class="hidden">
+
+          <div id="dropzone" class="border border-dashed border-outline hover:border-accent bg-surface-container-lowest rounded px-lg py-md flex items-center justify-between gap-lg transition-colors duration-state-change">
+            <div class="flex items-center gap-md">
+              <div class="w-10 h-10 rounded bg-surface-container border border-outline-variant flex items-center justify-center shrink-0">
+                <i data-lucide="upload-cloud" class="w-5 h-5 text-accent"></i>
+              </div>
+              <div class="flex flex-col">
+                <span data-design-text-token="title-sm" class="font-title text-title-sm text-on-surface">Drop your audio file here</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">WAV, MP3, FLAC</span>
+              </div>
+            </div>
+
+            <button id="browse-btn" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded bg-surface-container-high text-on-surface border border-outline-variant hover:bg-surface-container-highest transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent shrink-0">
+              <i data-lucide="folder-open" aria-hidden="true" class="w-4 h-4 text-on-surface-variant"></i>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Browse Files</span>
+            </button>
+          </div>
+
+          <!-- Selected File Metadata -->
+          <div class="grid grid-cols-5 gap-md px-md py-sm bg-surface-container rounded border border-outline-variant">
+            <div class="col-span-2 flex items-center gap-sm min-w-0">
+              <i data-lucide="file-audio" class="w-4 h-4 text-accent shrink-0"></i>
+              <div class="flex flex-col min-w-0">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Filename</span>
+                <span id="meta-filename" data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface truncate">podcast_ep42_raw_mic.wav</span>
+              </div>
+            </div>
+            <div class="flex flex-col">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">File Size</span>
+              <span id="meta-size" data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">18.4 MB</span>
+            </div>
+            <div class="flex flex-col">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Duration</span>
+              <span id="meta-duration" data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">02:14</span>
+            </div>
+            <div class="flex flex-col">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Rate · Format</span>
+              <span id="meta-format" data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">48 kHz · WAV</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Audio Preview & 6. Result Preview (Before-and-After Comparison) -->
+        <section aria-label="Audio Preview and Result Comparison" class="bg-surface-container-low border border-outline-variant rounded-md p-lg flex flex-col gap-md">
+          <div class="flex items-center justify-between gap-md">
+            <div class="flex items-center gap-md min-w-0">
+              <h2 id="preview-filename" data-design-text-token="title-sm" class="font-title text-title-sm text-on-surface truncate">podcast_ep42_raw_mic.wav</h2>
+              <span id="complete-badge" class="inline-flex items-center gap-xs px-sm py-xs rounded-sm bg-surface-container border border-outline-variant shrink-0">
+                <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-success"></i>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">Enhancement Complete</span>
+              </span>
+            </div>
+
+            <!-- Original / Enhanced Playback Selector -->
+            <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="shrink-0">
+              <div role="tablist" aria-label="Playback comparison" class="inline-flex items-center p-xs bg-surface-container-lowest border border-outline-variant rounded gap-xs">
+                <button role="tab" id="tab-original" aria-selected="false" tabindex="-1" type="button" class="px-md py-xs rounded-sm text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg">Original</span>
+                </button>
+                <button role="tab" id="tab-enhanced" aria-selected="true" tabindex="0" type="button" class="px-md py-xs rounded-sm bg-primary text-on-primary transition-colors duration-state-change">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg">Enhanced</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dual Waveform Canvas -->
+          <div id="waveform-stage" class="bg-surface-container-lowest border border-outline-variant rounded p-md flex flex-col gap-md relative select-none">
+            <!-- Time Ruler -->
+            <div class="flex items-center justify-between border-b border-outline-variant pb-xs">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">00:00</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">00:30</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">01:00</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">01:30</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">02:00</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">02:14</span>
+            </div>
+
+            <!-- Original Waveform -->
+            <div class="flex flex-col gap-xs">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-xs">
+                  <span class="w-2 h-2 rounded-sm bg-waveform-original inline-block"></span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Original Audio</span>
+                </div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">Noise Floor -38 dB</span>
+              </div>
+              <div id="wave-original" class="h-24 flex items-center gap-xs px-xs bg-surface-container-low rounded-sm border border-outline-variant" aria-hidden="true"></div>
+            </div>
+
+            <!-- Enhanced Waveform -->
+            <div class="flex flex-col gap-xs">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-xs">
+                  <span class="w-2 h-2 rounded-sm bg-waveform-enhanced inline-block"></span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-accent">Enhanced Audio</span>
+                </div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-accent tabular-nums">Noise Floor -72 dB</span>
+              </div>
+              <div id="wave-enhanced" class="h-28 flex items-center gap-xs px-xs bg-surface-container-low rounded-sm border border-outline-variant" aria-hidden="true"></div>
+            </div>
+
+            <!-- Playhead -->
+            <div id="playhead" class="absolute top-2 bottom-2 w-0.5 bg-accent pointer-events-none" style="left: 36%;">
+              <div class="w-2.5 h-2.5 rounded-full bg-accent -ml-1 -mt-1"></div>
+            </div>
+          </div>
+
+          <!-- Audio Playback Controls -->
+          <div class="flex items-center gap-lg pt-xs">
+            <button id="play-pause-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Play audio" class="inline-flex items-center justify-center w-9 h-9 rounded bg-primary text-on-primary hover:bg-accent hover:text-on-accent transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent shrink-0">
+              <i data-lucide="play" class="w-4 h-4"></i>
+            </button>
+
+            <div class="flex items-center gap-sm shrink-0">
+              <span id="current-time" data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">00:48</span>
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface-variant">/</span>
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface-variant tabular-nums">02:14</span>
+            </div>
+
+            <div class="flex-1 flex items-center">
+              <input id="timeline-slider" type="range" min="0" max="134" value="48" step="1" aria-label="Playback timeline" class="w-full h-1.5 bg-surface-container-highest rounded-full appearance-none cursor-pointer accent-accent">
+            </div>
+
+            <div class="flex items-center gap-sm w-32 shrink-0">
+              <button id="mute-btn" data-component-id="button-icon-ghost" data-component-type="button" data-component-variant="icon" type="button" aria-label="Mute audio" class="inline-flex items-center justify-center w-9 h-9 rounded bg-surface-container text-on-surface-variant border border-outline-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent shrink-0">
+                <i data-lucide="volume-2" class="w-4 h-4"></i>
+              </button>
+              <input id="volume-slider" type="range" min="0" max="100" value="82" step="1" aria-label="Output volume" class="w-full h-1.5 bg-surface-container-highest rounded-full appearance-none cursor-pointer accent-accent">
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Right Column: Enhancement Settings + Processing State + Export (4 cols) -->
+      <div class="col-span-4 flex flex-col gap-lg">
+
+        <!-- 4. Enhancement Settings & 5. Processing State -->
+        <section aria-label="Enhancement Settings" class="bg-surface-container-low border border-outline-variant rounded-md p-lg flex flex-col gap-md">
+          <header class="flex items-center justify-between gap-sm">
+            <h2 data-design-text-token="title-sm" class="font-title text-title-sm text-on-surface">Enhancement Settings</h2>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">ONNX Local</span>
+          </header>
+
+          <!-- AI Model Selector -->
+          <label class="flex flex-col gap-xs">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">AI Model</span>
+            <select class="w-full rounded bg-surface-container border border-outline-variant text-on-surface font-body text-body-md px-md py-sm focus:border-accent focus:ring-1 focus:ring-accent">
+              <option selected>MossFormer2 SE 48K</option>
+              <option>MossFormer2 SE 16K</option>
+              <option>FRCRN Speech 16K</option>
+            </select>
+          </label>
+
+          <!-- Noise Reduction Intensity Slider -->
+          <label data-component-id="slider-continuous" data-component-type="slider" data-component-variant="continuous" class="flex flex-col gap-xs">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Noise Reduction</span>
+              <span id="nr-value" data-design-text-token="mono-md" class="font-mono text-mono-md text-accent tabular-nums">78%</span>
+            </div>
+            <input id="nr-slider" type="range" min="0" max="100" value="78" step="1" class="w-full h-1.5 bg-surface-container-highest rounded-full appearance-none cursor-pointer accent-accent">
+          </label>
+
+          <!-- Speech Preservation Slider -->
+          <label data-component-id="slider-continuous" data-component-type="slider" data-component-variant="continuous" class="flex flex-col gap-xs">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Speech Preservation</span>
+              <span id="sp-value" data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">85%</span>
+            </div>
+            <input id="sp-slider" type="range" min="0" max="100" value="85" step="1" class="w-full h-1.5 bg-surface-container-highest rounded-full appearance-none cursor-pointer accent-accent">
+          </label>
+
+          <!-- Processing Mode -->
+          <div class="flex flex-col gap-xs">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Processing Mode</span>
+            <div class="flex flex-col gap-xs" role="radiogroup" aria-label="Processing mode">
+              <button type="button" class="mode-btn flex items-center justify-between px-md py-sm rounded bg-surface-container-high border border-accent text-on-surface transition-colors duration-state-change">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">Balanced</span>
+                <i data-lucide="check" class="w-4 h-4 text-accent"></i>
+              </button>
+              <button type="button" class="mode-btn flex items-center justify-between px-md py-sm rounded bg-surface-container border border-outline-variant text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">Maximum Noise Reduction</span>
+              </button>
+              <button type="button" class="mode-btn flex items-center justify-between px-md py-sm rounded bg-surface-container border border-outline-variant text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">Voice Preservation</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Primary Action Button (replaced by Processing State when active) -->
+          <button id="enhance-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-sm px-lg py-sm rounded bg-primary text-on-primary hover:bg-accent hover:text-on-accent transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <i data-lucide="sparkles" aria-hidden="true" class="w-4 h-4"></i>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Enhance Audio</span>
+          </button>
+
+          <!-- 5. Processing State (hidden until Enhance Audio is clicked) -->
+          <div id="processing-panel" class="hidden flex-col gap-sm p-md rounded bg-surface-container-lowest border border-outline-variant">
+            <div class="flex items-center justify-between gap-sm">
+              <span id="processing-stage" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">AI Inference</span>
+              <span id="processing-pct" data-design-text-token="mono-md" class="font-mono text-mono-md text-accent tabular-nums">64%</span>
+            </div>
+            <div class="w-full h-2 bg-surface-container-highest rounded-full overflow-hidden">
+              <div id="progress-bar" class="h-full bg-accent rounded-full transition-all duration-150" style="width: 64%;"></div>
+            </div>
+            <div class="flex items-center justify-between gap-sm pt-xs">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">Loading → Preproc → Inference → Post</span>
+              <button id="cancel-btn" data-component-id="button-destructive" data-component-type="button" data-component-variant="destructive" type="button" class="inline-flex items-center justify-center gap-xs px-md py-xs rounded bg-error-container text-on-error-container border border-error hover:bg-error hover:text-on-error transition-colors duration-state-change shrink-0">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Cancel</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. Export Section -->
+        <section aria-label="Export Section" class="bg-surface-container-low border border-outline-variant rounded-md p-lg flex flex-col gap-md">
+          <header class="flex items-center justify-between gap-sm">
+            <h2 data-design-text-token="title-sm" class="font-title text-title-sm text-on-surface">Export</h2>
+            <span id="export-summary" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">WAV · 24-bit</span>
+          </header>
+
+          <!-- Output Filename -->
+          <label class="flex flex-col gap-xs">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Output Filename</span>
+            <input id="output-filename" type="text" value="podcast_ep42_raw_mic_enhanced.wav" class="w-full rounded bg-surface-container border border-outline-variant text-on-surface font-mono text-mono-md px-md py-sm focus:border-accent focus:ring-1 focus:ring-accent">
+          </label>
+
+          <!-- Output Directory Selector -->
+          <div class="flex flex-col gap-xs">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Output Directory</span>
+            <div class="flex items-center gap-xs">
+              <input id="output-dir" type="text" value="~/Audio/ClearNoise" readonly class="flex-1 min-w-0 rounded bg-surface-container border border-outline-variant text-on-surface-variant font-mono text-mono-sm px-md py-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <button type="button" aria-label="Choose output directory" class="inline-flex items-center justify-center w-9 h-9 rounded bg-surface-container-high text-on-surface border border-outline-variant hover:border-accent transition-colors duration-state-change shrink-0">
+                <i data-lucide="folder" class="w-4 h-4 text-on-surface-variant"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Audio Format: WAV, FLAC, MP3 -->
+          <div class="flex flex-col gap-xs">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Audio Format</span>
+            <div role="tablist" aria-label="Export format" class="grid grid-cols-3 p-xs bg-surface-container-lowest border border-outline-variant rounded gap-xs">
+              <button type="button" data-format="WAV" role="tab" aria-selected="true" class="format-tab px-md py-xs rounded-sm bg-primary text-on-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">WAV</span>
+              </button>
+              <button type="button" data-format="FLAC" role="tab" aria-selected="false" class="format-tab px-md py-xs rounded-sm text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">FLAC</span>
+              </button>
+              <button type="button" data-format="MP3" role="tab" aria-selected="false" class="format-tab px-md py-xs rounded-sm text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">MP3</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quality Settings -->
+          <label class="flex flex-col gap-xs">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Quality</span>
+            <select id="quality-select" class="w-full rounded bg-surface-container border border-outline-variant text-on-surface font-body text-body-md px-md py-sm focus:border-accent focus:ring-1 focus:ring-accent">
+              <option value="24-bit" selected>24-bit PCM · 48 kHz</option>
+              <option value="32-bit">32-bit Float · 48 kHz</option>
+              <option value="16-bit">16-bit PCM · 44.1 kHz</option>
+            </select>
+          </label>
+
+          <!-- Save File Button -->
+          <button id="save-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-sm px-lg py-sm rounded bg-primary text-on-primary hover:bg-accent hover:text-on-accent transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <i data-lucide="download" aria-hidden="true" class="w-4 h-4"></i>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Save File</span>
+          </button>
+
+          <!-- Export Success Notification -->
+          <div id="export-toast" class="hidden items-center gap-sm px-md py-sm rounded bg-surface-container border border-success">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-success shrink-0"></i>
+            <span id="export-toast-text" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface truncate">Saved to ~/Audio/ClearNoise/podcast_ep42_raw_mic_enhanced.wav</span>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+
+      // Render realistic dual waveforms
+      const origContainer = document.getElementById('wave-original');
+      const enhContainer = document.getElementById('wave-enhanced');
+      const barCount = 88;
+      for (let i = 0; i < barCount; i++) {
+        const t = i / barCount;
+        const speechBurst =
+          (t > 0.05 && t < 0.22) ||
+          (t > 0.27 && t < 0.48) ||
+          (t > 0.54 && t < 0.76) ||
+          (t > 0.81 && t < 0.94);
+
+        const baseSpeech = speechBurst
+          ? 28 + Math.abs(Math.sin(i * 0.7) * 45 + Math.cos(i * 1.9) * 22)
+          : 4;
+
+        const noiseFloor = 16 + Math.abs(Math.sin(i * 2.3) * 10);
+        const origHeight = Math.min(96, Math.max(noiseFloor, baseSpeech + 10));
+        const enhHeight = speechBurst ? Math.min(96, baseSpeech + 4) : 3;
+
+        const origBar = document.createElement('div');
+        origBar.className = 'flex-1 rounded-full bg-waveform-original';
+        origBar.style.height = origHeight + '%';
+        origContainer.appendChild(origBar);
+
+        const enhBar = document.createElement('div');
+        enhBar.className = 'flex-1 rounded-full bg-waveform-enhanced';
+        enhBar.style.height = enhHeight + '%';
+        enhContainer.appendChild(enhBar);
+      }
+
+      // Local File Browse
+      const fileInput = document.getElementById('local-file-input');
+      document.getElementById('browse-btn').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        document.getElementById('meta-filename').textContent = file.name;
+        document.getElementById('preview-filename').textContent = file.name;
+        document.getElementById('meta-size').textContent = (file.size / (1024 * 1024)).toFixed(1) + ' MB';
+        const ext = file.name.split('.').pop()?.toUpperCase() || 'WAV';
+        document.getElementById('meta-format').textContent = `48 kHz · ${ext}`;
+        document.getElementById('output-filename').value = file.name.replace(/(\.[^.]+)$/, '_enhanced$1');
+      });
+
+      // Sliders
+      const nrSlider = document.getElementById('nr-slider');
+      nrSlider.addEventListener('input', () => {
+        document.getElementById('nr-value').textContent = nrSlider.value + '%';
+      });
+      const spSlider = document.getElementById('sp-slider');
+      spSlider.addEventListener('input', () => {
+        document.getElementById('sp-value').textContent = spSlider.value + '%';
+      });
+
+      // Playhead & Timeline
+      const timeline = document.getElementById('timeline-slider');
+      const currentTime = document.getElementById('current-time');
+      const playhead = document.getElementById('playhead');
+      function updatePlayhead(sec) {
+        const mins = String(Math.floor(sec / 60)).padStart(2, '0');
+        const rem = String(sec % 60).padStart(2, '0');
+        currentTime.textContent = `${mins}:${rem}`;
+        playhead.style.left = `${(sec / 134) * 100}%`;
+      }
+      timeline.addEventListener('input', () => updatePlayhead(Number(timeline.value)));
+
+      const playBtn = document.getElementById('play-pause-btn');
+      let isPlaying = false;
+      let playTimer = null;
+      playBtn.addEventListener('click', () => {
+        isPlaying = !isPlaying;
+        playBtn.setAttribute('aria-label', isPlaying ? 'Pause audio' : 'Play audio');
+        playBtn.innerHTML = `<i data-lucide="${isPlaying ? 'pause' : 'play'}" class="w-4 h-4"></i>`;
+        if (window.lucide) lucide.createIcons();
+        if (isPlaying) {
+          playTimer = setInterval(() => {
+            let next = Number(timeline.value) + 1;
+            if (next > 134) next = 0;
+            timeline.value = next;
+            updatePlayhead(next);
+          }, 1000);
+        } else {
+          clearInterval(playTimer);
+        }
+      });
+
+      // Original / Enhanced Toggle
+      const tabOrig = document.getElementById('tab-original');
+      const tabEnh = document.getElementById('tab-enhanced');
+      function selectAudioTab(which) {
+        const isEnh = which === 'enhanced';
+        tabEnh.setAttribute('aria-selected', String(isEnh));
+        tabOrig.setAttribute('aria-selected', String(!isEnh));
+        tabEnh.className = isEnh
+          ? 'px-md py-xs rounded-sm bg-primary text-on-primary transition-colors duration-state-change'
+          : 'px-md py-xs rounded-sm text-on-surface-variant hover:text-on-surface transition-colors duration-state-change';
+        tabOrig.className = !isEnh
+          ? 'px-md py-xs rounded-sm bg-primary text-on-primary transition-colors duration-state-change'
+          : 'px-md py-xs rounded-sm text-on-surface-variant hover:text-on-surface transition-colors duration-state-change';
+      }
+      tabOrig.addEventListener('click', () => selectAudioTab('original'));
+      tabEnh.addEventListener('click', () => selectAudioTab('enhanced'));
+
+      // Processing Mode
+      const modeBtns = document.querySelectorAll('.mode-btn');
+      modeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          modeBtns.forEach(b => {
+            b.className = 'mode-btn flex items-center justify-between px-md py-sm rounded bg-surface-container border border-outline-variant text-on-surface-variant hover:text-on-surface transition-colors duration-state-change';
+            const check = b.querySelector('[data-lucide="check"]');
+            if (check) check.remove();
+          });
+          btn.className = 'mode-btn flex items-center justify-between px-md py-sm rounded bg-surface-container-high border border-accent text-on-surface transition-colors duration-state-change';
+          const icon = document.createElement('i');
+          icon.setAttribute('data-lucide', 'check');
+          icon.className = 'w-4 h-4 text-accent';
+          btn.appendChild(icon);
+          if (window.lucide) lucide.createIcons();
+        });
+      });
+
+      // Enhance Audio -> Processing State simulation
+      const enhanceBtn = document.getElementById('enhance-btn');
+      const processingPanel = document.getElementById('processing-panel');
+      const cancelBtn = document.getElementById('cancel-btn');
+      const progressBar = document.getElementById('progress-bar');
+      const processingPct = document.getElementById('processing-pct');
+      const processingStage = document.getElementById('processing-stage');
+      let procTimer = null;
+
+      function stopProcessing() {
+        clearInterval(procTimer);
+        processingPanel.classList.add('hidden');
+        processingPanel.classList.remove('flex');
+        enhanceBtn.classList.remove('hidden');
+      }
+
+      enhanceBtn.addEventListener('click', () => {
+        enhanceBtn.classList.add('hidden');
+        processingPanel.classList.remove('hidden');
+        processingPanel.classList.add('flex');
+        let pct = 8;
+        const stages = ['Loading Audio', 'Preprocessing', 'AI Inference', 'Post-processing'];
+        procTimer = setInterval(() => {
+          pct += 12;
+          if (pct >= 100) {
+            stopProcessing();
+            return;
+          }
+          progressBar.style.width = pct + '%';
+          processingPct.textContent = pct + '%';
+          processingStage.textContent = stages[Math.min(3, Math.floor(pct / 25))];
+        }, 350);
+      });
+
+      cancelBtn.addEventListener('click', stopProcessing);
+
+      // Export Format & Save Notification
+      const formatTabs = document.querySelectorAll('.format-tab');
+      const exportSummary = document.getElementById('export-summary');
+      const qualitySelect = document.getElementById('quality-select');
+      const outputFilename = document.getElementById('output-filename');
+
+      function updateExportSummary() {
+        const activeFormat = document.querySelector('.format-tab[aria-selected="true"]')?.dataset.format || 'WAV';
+        exportSummary.textContent = `${activeFormat} · ${qualitySelect.value}`;
+        outputFilename.value = outputFilename.value.replace(/\.[^.]+$/, '.' + activeFormat.toLowerCase());
+      }
+
+      formatTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          formatTabs.forEach(t => {
+            t.setAttribute('aria-selected', 'false');
+            t.className = 'format-tab px-md py-xs rounded-sm text-on-surface-variant hover:text-on-surface transition-colors duration-state-change';
+          });
+          tab.setAttribute('aria-selected', 'true');
+          tab.className = 'format-tab px-md py-xs rounded-sm bg-primary text-on-primary transition-colors duration-state-change';
+          updateExportSummary();
+        });
+      });
+      qualitySelect.addEventListener('change', updateExportSummary);
+
+      document.getElementById('save-btn').addEventListener('click', () => {
+        const toast = document.getElementById('export-toast');
+        const dir = document.getElementById('output-dir').value;
+        const name = outputFilename.value;
+        document.getElementById('export-toast-text').textContent = `Saved to ${dir}/${name}`;
+        toast.classList.remove('hidden');
+        toast.classList.add('flex');
+      });
+    });
+  </script>
+
+
+</body></html>
